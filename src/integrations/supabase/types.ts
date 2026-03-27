@@ -14,7 +14,180 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      doubt_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          messages: Json
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          messages?: Json
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          messages?: Json
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      evaluations: {
+        Row: {
+          answer: string
+          created_at: string
+          detailed_feedback: string | null
+          id: string
+          question: string | null
+          question_type: string
+          score: number | null
+          strengths: string[] | null
+          suggestions: string[] | null
+          upsc_relevance: string[] | null
+          user_id: string
+          weaknesses: string[] | null
+          word_limit: number | null
+        }
+        Insert: {
+          answer: string
+          created_at?: string
+          detailed_feedback?: string | null
+          id?: string
+          question?: string | null
+          question_type: string
+          score?: number | null
+          strengths?: string[] | null
+          suggestions?: string[] | null
+          upsc_relevance?: string[] | null
+          user_id: string
+          weaknesses?: string[] | null
+          word_limit?: number | null
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          detailed_feedback?: string | null
+          id?: string
+          question?: string | null
+          question_type?: string
+          score?: number | null
+          strengths?: string[] | null
+          suggestions?: string[] | null
+          upsc_relevance?: string[] | null
+          user_id?: string
+          weaknesses?: string[] | null
+          word_limit?: number | null
+        }
+        Relationships: []
+      }
+      mock_test_attempts: {
+        Row: {
+          answers: Json
+          completed: boolean
+          created_at: string
+          id: string
+          score: number | null
+          test_id: string
+          test_title: string
+          time_taken_seconds: number | null
+          total_questions: number
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          completed?: boolean
+          created_at?: string
+          id?: string
+          score?: number | null
+          test_id: string
+          test_title: string
+          time_taken_seconds?: number | null
+          total_questions: number
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          completed?: boolean
+          created_at?: string
+          id?: string
+          score?: number | null
+          test_id?: string
+          test_title?: string
+          time_taken_seconds?: number | null
+          total_questions?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_onboarding: {
+        Row: {
+          created_at: string
+          daily_study_hours: number
+          exam_stage: string
+          id: string
+          onboarding_completed: boolean
+          subjects: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          daily_study_hours?: number
+          exam_stage: string
+          id?: string
+          onboarding_completed?: boolean
+          subjects?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          daily_study_hours?: number
+          exam_stage?: string
+          id?: string
+          onboarding_completed?: boolean
+          subjects?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
