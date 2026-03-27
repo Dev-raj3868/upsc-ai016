@@ -3,14 +3,59 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sparkles, CheckCircle, AlertTriangle, Lightbulb, Target } from "lucide-react";
+import { Sparkles, CheckCircle, AlertTriangle, Lightbulb, Target, Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "sonner";
+import ReactMarkdown from "react-markdown";
+
+interface Evaluation {
+  score: number;
+  strengths: string[];
+  weaknesses: string[];
+  suggestions: string[];
+  upsc_relevance: string[];
+  detailed_feedback: string;
+}
 
 const AnswerEvaluator = () => {
+  const { user } = useAuth();
   const [answer, setAnswer] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [questionType, setQuestionType] = useState("gs");
+  const [wordLimit, setWordLimit] = useState("250");
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = () => {
-    if (answer.trim()) setSubmitted(true);
+  const handleSubmit = async () => {
+    if (!answer.trim() || !user) return;
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("evaluate-answer", {
+        body: { questionType, question, answer, wordLimit: parseInt(wordLimit) },
+      });
+      if (error) throw error;
+      if (data.error) throw new Error(data.error);
+      setEvaluation(data);
+      // Save to DB
+      await supabase.from("evaluations").insert({
+        user_id: user.id,
+        question_type: questionType,
+        question: question || null,
+        answer,
+        word_limit: parseInt(wordLimit),
+        score: data.score,
+        strengths: data.strengths,
+        weaknesses: data.weaknesses,
+        suggestions: data.suggestions,
+        upsc_relevance: data.upsc_relevance,
+        detailed_feedback: data.detailed_feedback,
+      });
+    } catch (e: any) {
+      toast.error(e.message || "Evaluation failed");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -23,12 +68,12 @@ const AnswerEvaluator = () => {
         <p className="text-muted-foreground mt-1">Submit your answer and get UPSC-standard AI feedback</p>
       </div>
 
-      {!submitted ? (
+      {!evaluation ? (
         <div className="space-y-5 rounded-xl border border-border bg-card p-6 shadow-card">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Question Type</Label>
-              <Select defaultValue="gs">
+              <Select value={questionType} onValueChange={setQuestionType}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="gs">General Studies</SelectItem>
@@ -40,7 +85,7 @@ const AnswerEvaluator = () => {
             </div>
             <div className="space-y-2">
               <Label>Word Limit</Label>
-              <Select defaultValue="250">
+              <Select value={wordLimit} onValueChange={setWordLimit}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="150">150 words</SelectItem>
@@ -54,22 +99,16 @@ const AnswerEvaluator = () => {
 
           <div className="space-y-2">
             <Label>Your Question (optional)</Label>
-            <Textarea placeholder="Paste the question here..." className="min-h-[60px]" />
+            <Textarea placeholder="Paste the question here..." className="min-h-[60px]" value={question} onChange={(e) => setQuestion(e.target.value)} />
           </div>
 
           <div className="space-y-2">
             <Label>Your Answer</Label>
-            <Textarea
-              placeholder="Write your answer here..."
-              className="min-h-[200px]"
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-            />
+            <Textarea placeholder="Write your answer here..." className="min-h-[200px]" value={answer} onChange={(e) => setAnswer(e.target.value)} />
           </div>
 
-          <Button className="gradient-bg" onClick={handleSubmit} disabled={!answer.trim()}>
-            <Sparkles className="h-4 w-4 mr-2" />
-            Evaluate Answer
+          <Button className="gradient-bg" onClick={handleSubmit} disabled={!answer.trim() || loading}>
+            {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Evaluating...</> : <><Sparkles className="h-4 w-4 mr-2" /> Evaluate Answer</>}
           </Button>
         </div>
       ) : (
@@ -78,7 +117,7 @@ const AnswerEvaluator = () => {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-bold">Evaluation Result</h2>
               <div className="gradient-bg rounded-full px-4 py-2">
-                <span className="text-primary-foreground font-bold text-lg">7.5/10</span>
+                <span className="text-primary-foreground font-bold text-lg">{evaluation.score}/10</span>
               </div>
             </div>
 
@@ -88,9 +127,7 @@ const AnswerEvaluator = () => {
                   <CheckCircle className="h-4 w-4 text-emerald-500" /> Strengths
                 </h3>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• Good understanding of the topic</li>
-                  <li>• Well-structured introduction</li>
-                  <li>• Relevant examples cited</li>
+                  {evaluation.strengths.map((s, i) => <li key={i}>• {s}</li>)}
                 </ul>
               </div>
 
@@ -99,9 +136,7 @@ const AnswerEvaluator = () => {
                   <AlertTriangle className="h-4 w-4 text-amber-500" /> Weaknesses
                 </h3>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• Conclusion needs more depth</li>
-                  <li>• Missing constitutional perspective</li>
-                  <li>• Could include more data points</li>
+                  {evaluation.weaknesses.map((s, i) => <li key={i}>• {s}</li>)}
                 </ul>
               </div>
 
@@ -110,9 +145,7 @@ const AnswerEvaluator = () => {
                   <Lightbulb className="h-4 w-4 text-primary" /> Suggestions
                 </h3>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• Add a multi-dimensional conclusion</li>
-                  <li>• Reference relevant committee reports</li>
-                  <li>• Include a diagram or flowchart reference</li>
+                  {evaluation.suggestions.map((s, i) => <li key={i}>• {s}</li>)}
                 </ul>
               </div>
 
@@ -121,15 +154,22 @@ const AnswerEvaluator = () => {
                   <Target className="h-4 w-4 text-accent" /> UPSC Relevance
                 </h3>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• Aligns with GS Paper II syllabus</li>
-                  <li>• Similar question asked in CSE 2023</li>
-                  <li>• Focus on governance aspect</li>
+                  {evaluation.upsc_relevance.map((s, i) => <li key={i}>• {s}</li>)}
                 </ul>
               </div>
             </div>
+
+            {evaluation.detailed_feedback && (
+              <div className="mt-4 rounded-lg border border-border p-4">
+                <h3 className="font-semibold text-sm mb-2">Detailed Feedback</h3>
+                <div className="text-sm text-muted-foreground prose prose-sm max-w-none">
+                  <ReactMarkdown>{evaluation.detailed_feedback}</ReactMarkdown>
+                </div>
+              </div>
+            )}
           </div>
 
-          <Button variant="outline" onClick={() => { setSubmitted(false); setAnswer(""); }}>
+          <Button variant="outline" onClick={() => { setEvaluation(null); setAnswer(""); setQuestion(""); }}>
             Evaluate Another Answer
           </Button>
         </div>
