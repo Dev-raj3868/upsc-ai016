@@ -6,17 +6,18 @@ export function CTASection() {
   return (
     <section id="about" className="py-20 bg-card">
       <div className="container">
-        <div className="max-w-3xl mx-auto text-center gradient-bg rounded-3xl p-12 md:p-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-4">
+        <div className="max-w-3xl mx-auto text-center gradient-bg rounded-3xl p-12 md:p-16 relative overflow-hidden group">
+          <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+          <h2 className="text-3xl md:text-4xl font-bold text-primary-foreground mb-4 relative">
             Ready to Transform Your UPSC Preparation?
           </h2>
-          <p className="text-primary-foreground/80 text-lg mb-8">
+          <p className="text-primary-foreground/80 text-lg mb-8 relative">
             Join thousands of aspirants who are already studying smarter. Start your free evaluation today.
           </p>
           <Button
             size="lg"
             variant="secondary"
-            className="text-lg px-8 h-12 font-bold"
+            className="text-lg px-8 h-12 font-bold hover:scale-105 hover:shadow-elevated transition-all duration-300 relative"
             asChild
           >
             <Link to="/signup">
