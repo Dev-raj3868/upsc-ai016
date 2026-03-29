@@ -1,65 +1,175 @@
-import { BookOpen, Clock, CheckCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { BookOpen, Clock, CheckCircle, RefreshCw, Lightbulb, Coffee, PenTool, BookMarked } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const todayPlan = [
-  { time: "6:00 AM - 8:00 AM", subject: "Indian Polity", topic: "Fundamental Rights & DPSP", status: "done" },
-  { time: "8:30 AM - 10:30 AM", subject: "Current Affairs", topic: "Daily news analysis + MCQs", status: "current" },
-  { time: "11:00 AM - 1:00 PM", subject: "Geography", topic: "Indian Monsoon System", status: "upcoming" },
-  { time: "2:00 PM - 3:30 PM", subject: "Answer Writing", topic: "Practice 2 GS-II questions", status: "upcoming" },
-  { time: "4:00 PM - 5:30 PM", subject: "Economy", topic: "Monetary Policy & RBI", status: "upcoming" },
-  { time: "6:00 PM - 7:00 PM", subject: "Revision", topic: "Polity notes + flash cards", status: "upcoming" },
-];
+interface Slot {
+  time: string;
+  subject: string;
+  topic: string;
+  type: "study" | "revision" | "practice" | "break";
+}
+
+const typeIcons: Record<string, typeof BookOpen> = {
+  study: BookOpen,
+  revision: BookMarked,
+  practice: PenTool,
+  break: Coffee,
+};
+
+const typeColors: Record<string, string> = {
+  study: "text-primary",
+  revision: "text-accent",
+  practice: "text-emerald-500",
+  break: "text-muted-foreground",
+};
 
 const StudyPlanner = () => {
+  const { user } = useAuth();
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [tips, setTips] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [onboarding, setOnboarding] = useState<{ exam_stage: string; subjects: string[]; daily_study_hours: number } | null>(null);
+  const [completedSlots, setCompletedSlots] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.from("user_onboarding").select("*").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+      if (data) {
+        setOnboarding({ exam_stage: data.exam_stage, subjects: data.subjects, daily_study_hours: data.daily_study_hours });
+      }
+    });
+  }, [user]);
+
+  const generatePlan = async () => {
+    if (!onboarding) {
+      toast.error("Please complete onboarding first");
+      return;
+    }
+    setLoading(true);
+    setCompletedSlots(new Set());
+    try {
+      const { data, error } = await supabase.functions.invoke("study-planner", {
+        body: onboarding,
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setSlots(data.plan?.slots || []);
+      setTips(data.plan?.tips || []);
+      toast.success("Study plan generated!");
+    } catch (e: any) {
+      toast.error(e.message || "Failed to generate plan");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleComplete = (index: number) => {
+    setCompletedSlots((prev) => {
+      const next = new Set(prev);
+      next.has(index) ? next.delete(index) : next.add(index);
+      return next;
+    });
+  };
+
+  const completedCount = completedSlots.size;
+  const totalStudySlots = slots.filter((s) => s.type !== "break").length;
+
   return (
     <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <BookOpen className="h-6 w-6 text-primary" />
-          Study Planner
-        </h1>
-        <p className="text-muted-foreground mt-1">Your personalized daily schedule based on your goals</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <BookOpen className="h-6 w-6 text-primary" />
+            Study Planner
+          </h1>
+          <p className="text-muted-foreground mt-1">AI-generated personalized schedule based on your preferences</p>
+        </div>
+        <Button className="gradient-bg" onClick={generatePlan} disabled={loading}>
+          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+          {slots.length ? "Regenerate" : "Generate Plan"}
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-border bg-card p-4 shadow-card text-center">
-          <p className="text-sm text-muted-foreground">Today's Goal</p>
-          <p className="text-2xl font-bold mt-1">6 hrs</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-4 shadow-card text-center">
-          <p className="text-sm text-muted-foreground">Completed</p>
-          <p className="text-2xl font-bold mt-1 text-emerald-600">2 hrs</p>
-        </div>
-        <div className="rounded-xl border border-border bg-card p-4 shadow-card text-center">
-          <p className="text-sm text-muted-foreground">Subjects Today</p>
-          <p className="text-2xl font-bold mt-1">5</p>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card shadow-card divide-y divide-border">
-        {todayPlan.map((slot, i) => (
-          <div
-            key={i}
-            className={`flex items-center gap-4 p-4 ${
-              slot.status === "current" ? "bg-primary/5" : ""
-            }`}
-          >
-            <div className="shrink-0">
-              {slot.status === "done" ? (
-                <CheckCircle className="h-5 w-5 text-emerald-500" />
-              ) : slot.status === "current" ? (
-                <Clock className="h-5 w-5 text-primary animate-pulse" />
-              ) : (
-                <div className="h-5 w-5 rounded-full border-2 border-border" />
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm">{slot.subject}</p>
-              <p className="text-xs text-muted-foreground">{slot.topic}</p>
-            </div>
-            <span className="text-xs text-muted-foreground whitespace-nowrap">{slot.time}</span>
+      {onboarding && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card text-center animate-fade-in">
+            <p className="text-sm text-muted-foreground">Daily Goal</p>
+            <p className="text-2xl font-bold mt-1">{onboarding.daily_study_hours} hrs</p>
           </div>
-        ))}
-      </div>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card text-center animate-fade-in" style={{ animationDelay: "100ms" }}>
+            <p className="text-sm text-muted-foreground">Completed</p>
+            <p className="text-2xl font-bold mt-1 text-emerald-600">{completedCount}/{totalStudySlots || "–"}</p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card text-center animate-fade-in" style={{ animationDelay: "200ms" }}>
+            <p className="text-sm text-muted-foreground">Stage</p>
+            <p className="text-2xl font-bold mt-1 capitalize">{onboarding.exam_stage}</p>
+          </div>
+        </div>
+      )}
+
+      {loading && (
+        <div className="space-y-3">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+          ))}
+        </div>
+      )}
+
+      {!loading && slots.length > 0 && (
+        <div className="rounded-xl border border-border bg-card shadow-card divide-y divide-border">
+          {slots.map((slot, i) => {
+            const Icon = typeIcons[slot.type] || BookOpen;
+            const completed = completedSlots.has(i);
+            return (
+              <div
+                key={i}
+                className={`flex items-center gap-4 p-4 transition-all duration-200 cursor-pointer hover:bg-muted/30 animate-fade-in ${completed ? "opacity-60" : ""}`}
+                style={{ animationDelay: `${i * 60}ms` }}
+                onClick={() => slot.type !== "break" && toggleComplete(i)}
+              >
+                <div className="shrink-0">
+                  {completed ? (
+                    <CheckCircle className="h-5 w-5 text-emerald-500" />
+                  ) : (
+                    <Icon className={`h-5 w-5 ${typeColors[slot.type]}`} />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className={`font-semibold text-sm ${completed ? "line-through" : ""}`}>{slot.subject}</p>
+                  <p className="text-xs text-muted-foreground">{slot.topic}</p>
+                </div>
+                <span className="text-xs text-muted-foreground whitespace-nowrap">{slot.time}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!loading && tips.length > 0 && (
+        <div className="rounded-xl border border-border bg-accent/5 p-5 space-y-3 animate-fade-in">
+          <h3 className="font-semibold flex items-center gap-2 text-sm">
+            <Lightbulb className="h-4 w-4 text-accent" /> Tips for Today
+          </h3>
+          <ul className="space-y-2">
+            {tips.map((tip, i) => (
+              <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                <span className="text-accent font-bold">•</span> {tip}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {!loading && slots.length === 0 && (
+        <div className="rounded-xl border border-dashed border-border bg-muted/30 p-12 text-center">
+          <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <p className="text-muted-foreground">Click "Generate Plan" to create your AI-powered study schedule</p>
+        </div>
+      )}
     </div>
   );
 };
