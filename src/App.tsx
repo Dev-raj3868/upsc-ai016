@@ -42,6 +42,7 @@ const App = () => (
               <Route path="mock-tests" element={<MockTests />} />
               <Route path="doubts" element={<DoubtSolver />} />
               <Route path="progress" element={<ProgressTracker />} />
+              <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
