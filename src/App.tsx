@@ -17,6 +17,7 @@ import CurrentAffairs from "./pages/dashboard/CurrentAffairs";
 import MockTests from "./pages/dashboard/MockTests";
 import DoubtSolver from "./pages/dashboard/DoubtSolver";
 import ProgressTracker from "./pages/dashboard/ProgressTracker";
+import Settings from "./pages/dashboard/Settings";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -41,6 +42,7 @@ const App = () => (
               <Route path="mock-tests" element={<MockTests />} />
               <Route path="doubts" element={<DoubtSolver />} />
               <Route path="progress" element={<ProgressTracker />} />
+              <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

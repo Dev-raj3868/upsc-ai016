@@ -7,7 +7,7 @@ export function Footer() {
       <div className="container">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-4">
-            <img src={logo} alt="Civitas AI" className="h-12" />
+            <img src={logo} alt="Civitas AI" className="h-14" />
             <p className="text-sm text-muted-foreground">
               Your AI-powered UPSC success mentor. Study smarter, achieve more.
             </p>

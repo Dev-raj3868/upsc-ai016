@@ -19,7 +19,7 @@ export function Navbar() {
     <nav className="sticky top-0 z-50 border-b border-border bg-card/80 backdrop-blur-lg">
       <div className="container flex h-16 items-center justify-between">
         <Link to="/" className="flex items-center gap-2 group">
-          <img src={logo} alt="Civitas AI" className="h-12 transition-transform duration-300 group-hover:scale-110" />
+          <img src={logo} alt="Civitas AI" className="h-14 transition-transform duration-300 group-hover:scale-110" />
         </Link>
 
         <div className="hidden md:flex items-center gap-8">

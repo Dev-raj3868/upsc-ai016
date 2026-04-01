@@ -44,7 +44,7 @@ export function DashboardSidebar() {
       <SidebarContent>
         <div className="p-4">
           <Link to="/dashboard">
-            <img src={logo} alt="Civitas AI" className={collapsed ? "h-8" : "h-10"} />
+            <img src={logo} alt="Civitas AI" className={collapsed ? "h-10" : "h-14"} />
           </Link>
         </div>
 
