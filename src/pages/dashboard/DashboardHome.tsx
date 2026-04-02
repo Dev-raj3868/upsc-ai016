@@ -155,6 +155,26 @@ const DashboardHome = () => {
         </div>
       </div>
 
+      {/* Daily Study Goal Tracker */}
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card animate-fade-in">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Target className="h-5 w-5 text-primary" /> Today's Study Goals
+          </h2>
+          <span className="text-sm font-bold text-primary">{Math.round(dailyGoalPct)}% Complete</span>
+        </div>
+        <Progress value={dailyGoalPct} className="h-3 mb-4" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {dailyGoals.map((g, i) => (
+            <div key={i} className={`rounded-lg border p-3 text-center transition-all duration-300 ${g.done ? "border-emerald-500/50 bg-emerald-500/10" : "border-border bg-muted/30"}`}>
+              <g.icon className={`h-5 w-5 mx-auto mb-1 ${g.done ? "text-emerald-500" : "text-muted-foreground"}`} />
+              <p className="text-xs font-medium">{g.label}</p>
+              <p className={`text-[10px] mt-0.5 ${g.done ? "text-emerald-600" : "text-muted-foreground"}`}>{g.done ? "✓ Done" : "Pending"}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
