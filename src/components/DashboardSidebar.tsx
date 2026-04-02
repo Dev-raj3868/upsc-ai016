@@ -20,6 +20,8 @@ import {
   MessageCircle,
   TrendingUp,
   Settings,
+  Trophy,
+  BarChart3,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 
@@ -31,6 +33,8 @@ const menuItems = [
   { title: "Mock Tests", url: "/dashboard/mock-tests", icon: ClipboardCheck },
   { title: "Doubt Solver", url: "/dashboard/doubts", icon: MessageCircle },
   { title: "Progress", url: "/dashboard/progress", icon: TrendingUp },
+  { title: "Leaderboard", url: "/dashboard/leaderboard", icon: Trophy },
+  { title: "Weekly Report", url: "/dashboard/weekly-report", icon: BarChart3 },
   { title: "Settings", url: "/dashboard/settings", icon: Settings },
 ];
 

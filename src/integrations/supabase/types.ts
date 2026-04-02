@@ -89,6 +89,42 @@ export type Database = {
         }
         Relationships: []
       }
+      leaderboard_profiles: {
+        Row: {
+          display_name: string
+          id: string
+          mock_best_score: number
+          mock_tests_taken: number
+          opt_in: boolean
+          study_streak: number
+          total_evaluations: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          display_name?: string
+          id?: string
+          mock_best_score?: number
+          mock_tests_taken?: number
+          opt_in?: boolean
+          study_streak?: number
+          total_evaluations?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          display_name?: string
+          id?: string
+          mock_best_score?: number
+          mock_tests_taken?: number
+          opt_in?: boolean
+          study_streak?: number
+          total_evaluations?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mock_test_attempts: {
         Row: {
           answers: Json
