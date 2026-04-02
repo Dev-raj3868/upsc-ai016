@@ -96,6 +96,21 @@ const DashboardHome = () => {
     : 100;
   const weekDays = getWeekDays();
 
+  // Daily study goals based on today's activity
+  const todayStr = new Date().toDateString();
+  const didEvalToday = recentEvals.some((e) => new Date(e.created_at).toDateString() === todayStr);
+  const didTestToday = recentTests.some((t) => new Date(t.created_at).toDateString() === todayStr);
+  const didCurrentAffairs = weekActivity.has(todayStr); // proxy: any activity today
+  const didRevision = stats.evaluations > 0 && didEvalToday;
+
+  const dailyGoals = [
+    { label: "Answer Writing", icon: Sparkles, done: didEvalToday },
+    { label: "Mock Test", icon: ClipboardCheck, done: didTestToday },
+    { label: "Current Affairs", icon: Newspaper, done: didCurrentAffairs && !didEvalToday && !didTestToday ? false : didCurrentAffairs },
+    { label: "Revision", icon: Calendar, done: didRevision },
+  ];
+  const dailyGoalPct = (dailyGoals.filter((g) => g.done).length / dailyGoals.length) * 100;
+
   return (
     <div className="space-y-8 max-w-6xl">
       <div className="animate-fade-in">
