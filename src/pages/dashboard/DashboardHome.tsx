@@ -96,6 +96,21 @@ const DashboardHome = () => {
     : 100;
   const weekDays = getWeekDays();
 
+  // Daily study goals based on today's activity
+  const todayStr = new Date().toDateString();
+  const didEvalToday = recentEvals.some((e) => new Date(e.created_at).toDateString() === todayStr);
+  const didTestToday = recentTests.some((t) => new Date(t.created_at).toDateString() === todayStr);
+  const didCurrentAffairs = weekActivity.has(todayStr); // proxy: any activity today
+  const didRevision = stats.evaluations > 0 && didEvalToday;
+
+  const dailyGoals = [
+    { label: "Answer Writing", icon: Sparkles, done: didEvalToday },
+    { label: "Mock Test", icon: ClipboardCheck, done: didTestToday },
+    { label: "Current Affairs", icon: Newspaper, done: didCurrentAffairs && !didEvalToday && !didTestToday ? false : didCurrentAffairs },
+    { label: "Revision", icon: Calendar, done: didRevision },
+  ];
+  const dailyGoalPct = (dailyGoals.filter((g) => g.done).length / dailyGoals.length) * 100;
+
   return (
     <div className="space-y-8 max-w-6xl">
       <div className="animate-fade-in">
@@ -152,6 +167,26 @@ const DashboardHome = () => {
               ))}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Daily Study Goal Tracker */}
+      <div className="rounded-xl border border-border bg-card p-6 shadow-card animate-fade-in">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Target className="h-5 w-5 text-primary" /> Today's Study Goals
+          </h2>
+          <span className="text-sm font-bold text-primary">{Math.round(dailyGoalPct)}% Complete</span>
+        </div>
+        <Progress value={dailyGoalPct} className="h-3 mb-4" />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {dailyGoals.map((g, i) => (
+            <div key={i} className={`rounded-lg border p-3 text-center transition-all duration-300 ${g.done ? "border-emerald-500/50 bg-emerald-500/10" : "border-border bg-muted/30"}`}>
+              <g.icon className={`h-5 w-5 mx-auto mb-1 ${g.done ? "text-emerald-500" : "text-muted-foreground"}`} />
+              <p className="text-xs font-medium">{g.label}</p>
+              <p className={`text-[10px] mt-0.5 ${g.done ? "text-emerald-600" : "text-muted-foreground"}`}>{g.done ? "✓ Done" : "Pending"}</p>
+            </div>
+          ))}
         </div>
       </div>
 
