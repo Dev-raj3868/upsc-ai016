@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
 import { Eye, EyeOff } from "lucide-react";
+import PasswordStrengthIndicator, { getPasswordStrength } from "@/components/PasswordStrengthIndicator";
 
 const Signup = () => {
   const [name, setName] = useState("");
@@ -21,8 +22,8 @@ const Signup = () => {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters");
+    if (getPasswordStrength(password) < 4) {
+      toast.error("Please meet at least 4 password requirements");
       return;
     }
     setLoading(true);
@@ -101,6 +102,7 @@ const Signup = () => {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <PasswordStrengthIndicator password={password} />
             </div>
             <Button className="w-full gradient-bg h-11" type="submit" disabled={loading}>
               {loading ? "Creating account..." : "Create Account"}
