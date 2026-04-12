@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
@@ -42,6 +42,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setHasCompletedOnboarding(null);
         }
         setLoading(false);
+
+        // After OAuth sign-in, redirect to dashboard
+        if (event === 'SIGNED_IN' && session?.user) {
+          const currentPath = window.location.pathname;
+          if (currentPath === '/' || currentPath === '/login' || currentPath === '/signup') {
+            const { data: onb } = await supabase
+              .from("user_onboarding")
+              .select("id")
+              .eq("user_id", session.user.id)
+              .maybeSingle();
+            if (onb) {
+              window.location.href = '/dashboard';
+            } else {
+              window.location.href = '/onboarding';
+            }
+          }
+        }
       }
     );
 
