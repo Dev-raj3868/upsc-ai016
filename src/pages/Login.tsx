@@ -22,12 +22,11 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     const { error } = await signIn(email, password);
-    setLoading(false);
     if (error) {
+      setLoading(false);
       toast.error(error.message);
-    } else {
-      navigate("/dashboard");
     }
+    // On success, onAuthStateChange handles redirect — keep loading state
   };
 
   const handleGoogleLogin = async () => {
