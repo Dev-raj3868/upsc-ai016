@@ -22,6 +22,7 @@ import ProgressTracker from "./pages/dashboard/ProgressTracker";
 import Leaderboard from "./pages/dashboard/Leaderboard";
 import WeeklyReport from "./pages/dashboard/WeeklyReport";
 import Settings from "./pages/dashboard/Settings";
+import InterviewPrep from "./pages/dashboard/InterviewPrep";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
