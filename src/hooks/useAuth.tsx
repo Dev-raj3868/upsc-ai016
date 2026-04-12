@@ -37,26 +37,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          await checkOnboarding(session.user.id);
+          // Use setTimeout to avoid Supabase auth deadlock
+          setTimeout(() => checkOnboarding(session.user.id), 0);
         } else {
           setHasCompletedOnboarding(null);
         }
         setLoading(false);
 
-        // After OAuth sign-in, redirect to dashboard
+        // After sign-in, redirect based on onboarding status
         if (event === 'SIGNED_IN' && session?.user) {
           const currentPath = window.location.pathname;
           if (currentPath === '/' || currentPath === '/login' || currentPath === '/signup') {
-            const { data: onb } = await supabase
-              .from("user_onboarding")
-              .select("id")
-              .eq("user_id", session.user.id)
-              .maybeSingle();
-            if (onb) {
-              window.location.href = '/dashboard';
-            } else {
-              window.location.href = '/onboarding';
-            }
+            // Small delay to let the auth state settle
+            setTimeout(async () => {
+              const { data: onb } = await supabase
+                .from("user_onboarding")
+                .select("id")
+                .eq("user_id", session.user.id)
+                .maybeSingle();
+              window.location.href = onb ? '/dashboard' : '/onboarding';
+            }, 100);
           }
         }
       }
