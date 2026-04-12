@@ -51,6 +51,7 @@ const App = () => (
               <Route path="progress" element={<ProgressTracker />} />
               <Route path="leaderboard" element={<Leaderboard />} />
               <Route path="weekly-report" element={<WeeklyReport />} />
+              <Route path="interview-prep" element={<InterviewPrep />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
