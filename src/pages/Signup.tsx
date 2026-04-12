@@ -32,8 +32,8 @@ const Signup = () => {
     if (error) {
       toast.error(error.message);
     } else {
-      toast.success("Account created! Please check your email to verify.");
-      navigate("/onboarding");
+      toast.success("Account created! Please check your email to verify, then log in.");
+      navigate("/login");
     }
   };
 
