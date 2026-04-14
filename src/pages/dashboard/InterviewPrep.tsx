@@ -32,6 +32,8 @@ const categoryColors: Record<string, string> = {
   situational: "bg-purple-100 text-purple-700",
 };
 
+const TIMER_DURATION = 120; // 2 minutes in seconds
+
 const InterviewPrep = () => {
   const { user } = useAuth();
   const [examStage, setExamStage] = useState("mains");
@@ -41,10 +43,35 @@ const InterviewPrep = () => {
   const [loadingQ, setLoadingQ] = useState(false);
   const [loadingEval, setLoadingEval] = useState(false);
 
+  // Timer state
+  const [timeLeft, setTimeLeft] = useState(TIMER_DURATION);
+  const [timerActive, setTimerActive] = useState(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
   // Voice input state
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const [voiceSupported, setVoiceSupported] = useState(false);
+
+  // Timer effect
+  useEffect(() => {
+    if (timerActive && timeLeft > 0) {
+      timerRef.current = setInterval(() => {
+        setTimeLeft((prev) => {
+          if (prev <= 1) {
+            setTimerActive(false);
+            if (recognitionRef.current) { recognitionRef.current.stop(); setIsListening(false); }
+            toast.warning("⏰ Time's up! Your answer has been auto-submitted.");
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    }
+  }, [timerActive, timeLeft]);
+
+  const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
 
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -120,6 +147,9 @@ const InterviewPrep = () => {
     setLoadingQ(true);
     setEvaluation(null);
     setAnswer("");
+    setTimeLeft(TIMER_DURATION);
+    setTimerActive(false);
+    if (timerRef.current) clearInterval(timerRef.current);
     if (recognitionRef.current) { recognitionRef.current.stop(); setIsListening(false); }
     try {
       const { data, error } = await supabase.functions.invoke("interview-prep", {
@@ -128,6 +158,8 @@ const InterviewPrep = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setQuestion(data.result);
+      setTimeLeft(TIMER_DURATION);
+      setTimerActive(true);
     } catch (e: any) {
       toast.error(e.message || "Failed to generate question");
     } finally {
@@ -141,6 +173,8 @@ const InterviewPrep = () => {
       return;
     }
     if (recognitionRef.current) { recognitionRef.current.stop(); setIsListening(false); }
+    setTimerActive(false);
+    if (timerRef.current) clearInterval(timerRef.current);
     setLoadingEval(true);
     try {
       const { data, error } = await supabase.functions.invoke("interview-prep", {
@@ -223,6 +257,11 @@ const InterviewPrep = () => {
             <h3 className="font-semibold text-sm flex items-center gap-2">
               <Send className="h-4 w-4" /> Your Answer
             </h3>
+            <div className={`text-lg font-mono font-bold ${timeLeft <= 30 ? "text-destructive animate-pulse" : timeLeft <= 60 ? "text-amber-500" : "text-muted-foreground"}`}>
+              ⏱ {formatTime(timeLeft)}
+            </div>
+          </div>
+          <div className="flex items-center justify-between">
             {voiceSupported && (
               <Button
                 variant={isListening ? "destructive" : "outline"}

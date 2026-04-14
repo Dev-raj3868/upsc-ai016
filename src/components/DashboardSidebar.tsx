@@ -25,6 +25,7 @@ import {
   BarChart3,
   Mic,
   LogOut,
+  Brain,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,6 +36,7 @@ const menuItems = [
   { title: "Study Planner", url: "/dashboard/planner", icon: BookOpen },
   { title: "Answer Evaluator", url: "/dashboard/evaluator", icon: Sparkles },
   { title: "Interview Prep", url: "/dashboard/interview-prep", icon: Mic },
+  { title: "Smart Study", url: "/dashboard/smart-study", icon: Brain },
   { title: "Current Affairs", url: "/dashboard/current-affairs", icon: Newspaper },
   { title: "Mock Tests", url: "/dashboard/mock-tests", icon: ClipboardCheck },
   { title: "Doubt Solver", url: "/dashboard/doubts", icon: MessageCircle },
