@@ -89,6 +89,39 @@ export type Database = {
         }
         Relationships: []
       }
+      interview_sessions: {
+        Row: {
+          answer: string
+          category: string
+          created_at: string
+          feedback: Json | null
+          id: string
+          question: string
+          score: number | null
+          user_id: string
+        }
+        Insert: {
+          answer: string
+          category?: string
+          created_at?: string
+          feedback?: Json | null
+          id?: string
+          question: string
+          score?: number | null
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          category?: string
+          created_at?: string
+          feedback?: Json | null
+          id?: string
+          question?: string
+          score?: number | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       leaderboard_profiles: {
         Row: {
           display_name: string
