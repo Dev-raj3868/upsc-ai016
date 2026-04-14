@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BookOpen, Sparkles, Newspaper, ClipboardCheck, TrendingUp, MessageCircle, Calendar, Award, Target, ArrowRight, Flame, Trophy } from "lucide-react";
+import { BookOpen, Sparkles, Newspaper, ClipboardCheck, TrendingUp, MessageCircle, Calendar, Award, Target, ArrowRight, Flame, Trophy, Mic } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,7 +39,7 @@ const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const DashboardHome = () => {
   const { user } = useAuth();
-  const [stats, setStats] = useState({ evaluations: 0, mockTests: 0, avgScore: 0, doubts: 0 });
+  const [stats, setStats] = useState({ evaluations: 0, mockTests: 0, avgScore: 0, doubts: 0, interviews: 0, interviewAvg: 0 });
   const [recentEvals, setRecentEvals] = useState<any[]>([]);
   const [recentTests, setRecentTests] = useState<any[]>([]);
   const [streak, setStreak] = useState(0);
@@ -49,10 +49,11 @@ const DashboardHome = () => {
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const [evalsRes, testsRes, doubtsRes] = await Promise.all([
+      const [evalsRes, testsRes, doubtsRes, interviewRes] = await Promise.all([
         supabase.from("evaluations").select("id, score, question_type, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
         supabase.from("mock_test_attempts").select("id, test_title, score, total_questions, created_at, completed").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
         supabase.from("doubt_conversations").select("id, created_at").eq("user_id", user.id),
+        supabase.from("interview_sessions").select("id, score, created_at").eq("user_id", user.id),
       ]);
 
       const evals = evalsRes.data || [];
@@ -63,7 +64,13 @@ const DashboardHome = () => {
         ? Math.round(completedTests.reduce((sum, t) => sum + ((t.score || 0) / t.total_questions) * 100, 0) / completedTests.length)
         : 0;
 
-      setStats({ evaluations: evals.length, mockTests: completedTests.length, avgScore, doubts: doubts.length });
+      const interviews = interviewRes.data || [];
+      const scoredInterviews = interviews.filter((iv) => iv.score != null);
+      const interviewAvg = scoredInterviews.length
+        ? Math.round(scoredInterviews.reduce((sum, iv) => sum + Number(iv.score || 0), 0) / scoredInterviews.length * 10) / 10
+        : 0;
+
+      setStats({ evaluations: evals.length, mockTests: completedTests.length, avgScore, doubts: doubts.length, interviews: interviews.length, interviewAvg });
       setRecentEvals(evals.slice(0, 3));
       setRecentTests(completedTests.slice(0, 3));
 
@@ -191,12 +198,14 @@ const DashboardHome = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {[
           { label: "Answers Evaluated", value: stats.evaluations, icon: Sparkles, color: "text-blue-500" },
           { label: "Mock Tests Taken", value: stats.mockTests, icon: ClipboardCheck, color: "text-orange-500" },
           { label: "Mock Score Avg", value: `${stats.avgScore}%`, icon: Award, color: "text-emerald-500" },
           { label: "Doubts Resolved", value: stats.doubts, icon: MessageCircle, color: "text-pink-500" },
+          { label: "Interviews Done", value: stats.interviews, icon: Mic, color: "text-violet-500" },
+          { label: "Interview Avg", value: `${stats.interviewAvg}/10`, icon: Award, color: "text-violet-500" },
         ].map((s, i) => (
           <div key={s.label} className="rounded-xl border border-border bg-card p-5 shadow-card hover:shadow-elevated transition-all duration-300 hover:-translate-y-1 animate-fade-in" style={{ animationDelay: `${i * 100}ms` }}>
             <div className="flex items-center justify-between">
