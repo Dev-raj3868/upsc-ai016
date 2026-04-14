@@ -23,6 +23,7 @@ import Leaderboard from "./pages/dashboard/Leaderboard";
 import WeeklyReport from "./pages/dashboard/WeeklyReport";
 import Settings from "./pages/dashboard/Settings";
 import InterviewPrep from "./pages/dashboard/InterviewPrep";
+import SmartStudy from "./pages/dashboard/SmartStudy";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -52,6 +53,7 @@ const App = () => (
               <Route path="leaderboard" element={<Leaderboard />} />
               <Route path="weekly-report" element={<WeeklyReport />} />
               <Route path="interview-prep" element={<InterviewPrep />} />
+              <Route path="smart-study" element={<SmartStudy />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<NotFound />} />
