@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Mic, RefreshCw, Send, Star, CheckCircle, AlertTriangle, Lightbulb, MessageSquare, Award } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Mic, MicOff, RefreshCw, Send, Star, CheckCircle, AlertTriangle, Lightbulb, MessageSquare, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
@@ -41,6 +41,16 @@ const InterviewPrep = () => {
   const [loadingQ, setLoadingQ] = useState(false);
   const [loadingEval, setLoadingEval] = useState(false);
 
+  // Voice input state
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    setVoiceSupported(!!SpeechRecognition);
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     supabase.from("user_onboarding").select("exam_stage").eq("user_id", user.id).maybeSingle().then(({ data }) => {
@@ -48,10 +58,69 @@ const InterviewPrep = () => {
     });
   }, [user]);
 
+  const toggleVoice = useCallback(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.error("Voice input not supported in this browser");
+      return;
+    }
+
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = "en-IN";
+
+    let finalTranscript = answer;
+
+    recognition.onresult = (event: any) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += (finalTranscript ? " " : "") + transcript;
+        } else {
+          interim = transcript;
+        }
+      }
+      setAnswer(finalTranscript + (interim ? " " + interim : ""));
+    };
+
+    recognition.onerror = (event: any) => {
+      console.error("Speech recognition error:", event.error);
+      if (event.error !== "no-speech") {
+        toast.error("Voice input error: " + event.error);
+      }
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsListening(true);
+    toast.success("🎙️ Listening... Speak your answer");
+  }, [isListening, answer]);
+
+  // Stop listening on unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) recognitionRef.current.stop();
+    };
+  }, []);
+
   const generateQuestion = async () => {
     setLoadingQ(true);
     setEvaluation(null);
     setAnswer("");
+    if (recognitionRef.current) { recognitionRef.current.stop(); setIsListening(false); }
     try {
       const { data, error } = await supabase.functions.invoke("interview-prep", {
         body: { mode: "generate_question", examStage },
@@ -71,6 +140,7 @@ const InterviewPrep = () => {
       toast.error("Please write your answer first");
       return;
     }
+    if (recognitionRef.current) { recognitionRef.current.stop(); setIsListening(false); }
     setLoadingEval(true);
     try {
       const { data, error } = await supabase.functions.invoke("interview-prep", {
@@ -79,6 +149,18 @@ const InterviewPrep = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setEvaluation(data.result);
+
+      // Save session to database
+      if (user && data.result) {
+        await supabase.from("interview_sessions").insert({
+          user_id: user.id,
+          question: question.question,
+          category: question.category,
+          answer,
+          score: data.result.score,
+          feedback: data.result as any,
+        });
+      }
     } catch (e: any) {
       toast.error(e.message || "Failed to evaluate answer");
     } finally {
@@ -100,7 +182,7 @@ const InterviewPrep = () => {
             <Mic className="h-6 w-6 text-primary" />
             Interview Prep AI
           </h1>
-          <p className="text-muted-foreground mt-1">Mock UPSC personality test with AI evaluation & answer refinement</p>
+          <p className="text-muted-foreground mt-1">Mock UPSC personality test with AI evaluation & voice input</p>
         </div>
         <Button className="gradient-bg" onClick={generateQuestion} disabled={loadingQ}>
           <RefreshCw className={`h-4 w-4 mr-2 ${loadingQ ? "animate-spin" : ""}`} />
@@ -137,13 +219,52 @@ const InterviewPrep = () => {
 
       {question && !loadingQ && (
         <div className="rounded-xl border border-border bg-card p-6 shadow-card space-y-4 animate-fade-in">
-          <h3 className="font-semibold text-sm flex items-center gap-2">
-            <Send className="h-4 w-4" /> Your Answer
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-sm flex items-center gap-2">
+              <Send className="h-4 w-4" /> Your Answer
+            </h3>
+            {voiceSupported && (
+              <Button
+                variant={isListening ? "destructive" : "outline"}
+                size="sm"
+                onClick={toggleVoice}
+                className={isListening ? "animate-pulse" : ""}
+              >
+                {isListening ? (
+                  <>
+                    <MicOff className="h-4 w-4 mr-1.5" /> Stop Recording
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4 mr-1.5" /> Voice Input
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+
+          {isListening && (
+            <div className="flex items-center gap-3 bg-destructive/10 rounded-lg p-3 border border-destructive/20">
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <div
+                    key={i}
+                    className="w-1 bg-destructive rounded-full animate-pulse"
+                    style={{
+                      height: `${12 + Math.random() * 16}px`,
+                      animationDelay: `${i * 0.15}s`,
+                    }}
+                  />
+                ))}
+              </div>
+              <span className="text-sm text-destructive font-medium">🎙️ Listening... speak naturally</span>
+            </div>
+          )}
+
           <Textarea
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
-            placeholder="Type your answer here as you would speak in an interview..."
+            placeholder={voiceSupported ? "Type or use voice input to answer as you would in an interview..." : "Type your answer here as you would speak in an interview..."}
             rows={6}
             className="resize-none"
           />
@@ -233,6 +354,9 @@ const InterviewPrep = () => {
           <Mic className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground">Click "Start Interview" to begin your mock personality test</p>
           <p className="text-xs text-muted-foreground mt-2">AI will generate questions, evaluate your answers, and provide refined responses</p>
+          {voiceSupported && (
+            <p className="text-xs text-primary mt-2">🎙️ Voice input available — answer like a real interview!</p>
+          )}
         </div>
       )}
     </div>
