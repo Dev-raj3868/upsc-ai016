@@ -224,6 +224,75 @@ export type Database = {
         }
         Relationships: []
       }
+      smart_study_analyses: {
+        Row: {
+          analysis: Json
+          content_preview: string | null
+          created_at: string
+          difficulty_level: string | null
+          id: string
+          quiz_feedback: Json | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          analysis?: Json
+          content_preview?: string | null
+          created_at?: string
+          difficulty_level?: string | null
+          id?: string
+          quiz_feedback?: Json | null
+          title?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis?: Json
+          content_preview?: string | null
+          created_at?: string
+          difficulty_level?: string | null
+          id?: string
+          quiz_feedback?: Json | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      study_plans: {
+        Row: {
+          completed_indices: Json
+          created_at: string
+          id: string
+          onboarding_snapshot: Json | null
+          slots: Json
+          tips: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          completed_indices?: Json
+          created_at?: string
+          id?: string
+          onboarding_snapshot?: Json | null
+          slots?: Json
+          tips?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          completed_indices?: Json
+          created_at?: string
+          id?: string
+          onboarding_snapshot?: Json | null
+          slots?: Json
+          tips?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_onboarding: {
         Row: {
           created_at: string
