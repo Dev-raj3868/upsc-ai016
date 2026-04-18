@@ -32,23 +32,54 @@ const StudyPlanner = () => {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [tips, setTips] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
   const [onboarding, setOnboarding] = useState<{ exam_stage: string; subjects: string[]; daily_study_hours: number } | null>(null);
   const [completedSlots, setCompletedSlots] = useState<Set<number>>(new Set());
 
+  // Load onboarding + saved plan
   useEffect(() => {
     if (!user) return;
-    supabase.from("user_onboarding").select("*").eq("user_id", user.id).maybeSingle().then(({ data }) => {
-      if (data) {
-        setOnboarding({ exam_stage: data.exam_stage, subjects: data.subjects, daily_study_hours: data.daily_study_hours });
+    const load = async () => {
+      setInitializing(true);
+      const [onbRes, planRes] = await Promise.all([
+        supabase.from("user_onboarding").select("*").eq("user_id", user.id).maybeSingle(),
+        supabase.from("study_plans").select("*").eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (onbRes.data) {
+        setOnboarding({
+          exam_stage: onbRes.data.exam_stage,
+          subjects: onbRes.data.subjects,
+          daily_study_hours: onbRes.data.daily_study_hours,
+        });
       }
-    });
+      if (planRes.data) {
+        setSlots((planRes.data.slots as unknown as Slot[]) || []);
+        setTips((planRes.data.tips as unknown as string[]) || []);
+        setCompletedSlots(new Set((planRes.data.completed_indices as unknown as number[]) || []));
+      }
+      setInitializing(false);
+    };
+    load();
   }, [user]);
+
+  // Persist completed indices when toggled
+  useEffect(() => {
+    if (!user || initializing || slots.length === 0) return;
+    const t = setTimeout(() => {
+      supabase
+        .from("study_plans")
+        .update({ completed_indices: Array.from(completedSlots) })
+        .eq("user_id", user.id);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [completedSlots, user, slots.length, initializing]);
 
   const generatePlan = async () => {
     if (!onboarding) {
       toast.error("Please complete onboarding first");
       return;
     }
+    if (!user) return;
     setLoading(true);
     setCompletedSlots(new Set());
     try {
@@ -57,9 +88,24 @@ const StudyPlanner = () => {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      setSlots(data.plan?.slots || []);
-      setTips(data.plan?.tips || []);
-      toast.success("Study plan generated!");
+      const newSlots = data.plan?.slots || [];
+      const newTips = data.plan?.tips || [];
+      setSlots(newSlots);
+      setTips(newTips);
+
+      // Upsert plan to database
+      await supabase.from("study_plans").upsert(
+        {
+          user_id: user.id,
+          slots: newSlots,
+          tips: newTips,
+          completed_indices: [],
+          onboarding_snapshot: onboarding,
+        },
+        { onConflict: "user_id" }
+      );
+
+      toast.success("Study plan generated & saved!");
     } catch (e: any) {
       toast.error(e.message || "Failed to generate plan");
     } finally {
@@ -111,7 +157,7 @@ const StudyPlanner = () => {
         </div>
       )}
 
-      {loading && (
+      {(loading || initializing) && (
         <div className="space-y-3">
           {[1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-16 w-full rounded-xl" />
@@ -119,7 +165,7 @@ const StudyPlanner = () => {
         </div>
       )}
 
-      {!loading && slots.length > 0 && (
+      {!loading && !initializing && slots.length > 0 && (
         <div className="rounded-xl border border-border bg-card shadow-card divide-y divide-border">
           {slots.map((slot, i) => {
             const Icon = typeIcons[slot.type] || BookOpen;
@@ -149,7 +195,7 @@ const StudyPlanner = () => {
         </div>
       )}
 
-      {!loading && tips.length > 0 && (
+      {!loading && !initializing && tips.length > 0 && (
         <div className="rounded-xl border border-border bg-accent/5 p-5 space-y-3 animate-fade-in">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
             <Lightbulb className="h-4 w-4 text-accent" /> Tips for Today
@@ -164,7 +210,7 @@ const StudyPlanner = () => {
         </div>
       )}
 
-      {!loading && slots.length === 0 && (
+      {!loading && !initializing && slots.length === 0 && (
         <div className="rounded-xl border border-dashed border-border bg-muted/30 p-12 text-center">
           <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground">Click "Generate Plan" to create your AI-powered study schedule</p>
