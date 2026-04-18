@@ -1,11 +1,17 @@
-import { useState, useRef } from "react";
-import { Upload, FileText, Brain, Lightbulb, BookOpen, Clock, HelpCircle, CheckCircle, AlertTriangle, RefreshCw, Sparkles } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Upload, FileText, Brain, Lightbulb, BookOpen, Clock, HelpCircle, CheckCircle, AlertTriangle, RefreshCw, Sparkles, History, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
+import * as pdfjsLib from "pdfjs-dist";
+// @ts-ignore - vite worker import
+import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 interface Analysis {
   summary: string;
@@ -27,36 +33,85 @@ interface QuizFeedback {
   growth_plan: string;
 }
 
+interface SavedAnalysis {
+  id: string;
+  title: string;
+  difficulty_level: string | null;
+  created_at: string;
+  analysis: any;
+  quiz_feedback: any;
+  content_preview: string | null;
+}
+
 const SmartStudy = () => {
+  const { user } = useAuth();
   const [content, setContent] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [quizFeedback, setQuizFeedback] = useState<QuizFeedback | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingQuiz, setLoadingQuiz] = useState(false);
+  const [parsing, setParsing] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
   const [showAnswers, setShowAnswers] = useState(false);
+  const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadHistory = async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("smart_study_analyses")
+      .select("id, title, difficulty_level, created_at, analysis, quiz_feedback, content_preview")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    setSavedAnalyses((data as SavedAnalysis[]) || []);
+  };
+
+  useEffect(() => {
+    loadHistory();
+  }, [user]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setParsing(true);
 
-    if (file.type === "application/pdf") {
-      toast.info("Reading PDF... extracting text content");
-      const text = await file.text();
-      setContent(text.slice(0, 8000));
-      toast.success("PDF content loaded!");
-    } else if (file.type.startsWith("image/")) {
-      toast.info("Image uploaded! Please also paste/type the key content from this image for best results.");
-      const reader = new FileReader();
-      reader.onload = () => {
-        setContent(`[Image uploaded: ${file.name}]\n\nPlease describe or paste the key content from this image below:\n`);
-      };
-      reader.readAsDataURL(file);
-    } else {
-      const text = await file.text();
-      setContent(text.slice(0, 8000));
-      toast.success("File content loaded!");
+    try {
+      if (file.type === "application/pdf") {
+        toast.info("Extracting text from PDF...");
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = "";
+        const maxPages = Math.min(pdf.numPages, 30);
+        for (let i = 1; i <= maxPages; i++) {
+          const page = await pdf.getPage(i);
+          const textContent = await page.getTextContent();
+          const pageText = textContent.items.map((it: any) => it.str).join(" ");
+          fullText += pageText + "\n\n";
+          if (fullText.length > 8000) break;
+        }
+        const cleaned = fullText.trim().slice(0, 8000);
+        if (cleaned.length < 50) {
+          toast.error("Could not extract text. PDF may be scanned/image-based — please paste content manually.");
+        } else {
+          setContent(cleaned);
+          toast.success(`PDF parsed: ${cleaned.length} characters from ${maxPages} page(s)`);
+        }
+      } else if (file.type.startsWith("image/")) {
+        toast.info("Image uploaded! Please paste the key content from this image below.");
+        setContent(`[Image: ${file.name}]\n\nPlease describe or paste the key content from this image:\n`);
+      } else {
+        const text = await file.text();
+        setContent(text.slice(0, 8000));
+        toast.success("File loaded!");
+      }
+    } catch (err: any) {
+      console.error("File parse error:", err);
+      toast.error("Failed to parse file. Try pasting content manually.");
+    } finally {
+      setParsing(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
@@ -70,6 +125,7 @@ const SmartStudy = () => {
     setQuizFeedback(null);
     setQuizAnswers({});
     setShowAnswers(false);
+    setCurrentId(null);
     try {
       const { data, error } = await supabase.functions.invoke("smart-study", {
         body: { content, mode: "analyze" },
@@ -78,6 +134,23 @@ const SmartStudy = () => {
       if (data?.error) throw new Error(data.error);
       setAnalysis(data.result);
       toast.success("Analysis complete! 🎯");
+      // Auto-save
+      if (user && data.result) {
+        const title = data.result.summary?.split(".")[0]?.slice(0, 80) || "Untitled Analysis";
+        const { data: saved } = await supabase
+          .from("smart_study_analyses")
+          .insert({
+            user_id: user.id,
+            title,
+            content_preview: content.slice(0, 300),
+            analysis: data.result,
+            difficulty_level: data.result.difficulty_level,
+          })
+          .select("id")
+          .single();
+        if (saved) setCurrentId(saved.id);
+        loadHistory();
+      }
     } catch (e: any) {
       toast.error(e.message || "Failed to analyze content");
     } finally {
@@ -100,11 +173,39 @@ const SmartStudy = () => {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setQuizFeedback(data.result);
+      // Update saved record with quiz feedback
+      if (currentId && data.result) {
+        await supabase.from("smart_study_analyses").update({ quiz_feedback: data.result }).eq("id", currentId);
+        loadHistory();
+      }
     } catch (e: any) {
       toast.error(e.message || "Failed to get quiz feedback");
     } finally {
       setLoadingQuiz(false);
     }
+  };
+
+  const loadAnalysis = (a: SavedAnalysis) => {
+    setAnalysis(a.analysis);
+    setQuizFeedback(a.quiz_feedback || null);
+    setContent(a.content_preview || "");
+    setCurrentId(a.id);
+    setQuizAnswers({});
+    setShowAnswers(false);
+    setShowHistory(false);
+    toast.success("Loaded past analysis");
+  };
+
+  const deleteAnalysis = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await supabase.from("smart_study_analyses").delete().eq("id", id);
+    if (currentId === id) {
+      setAnalysis(null);
+      setQuizFeedback(null);
+      setCurrentId(null);
+    }
+    loadHistory();
+    toast.success("Deleted");
   };
 
   const difficultyColor: Record<string, string> = {
@@ -115,19 +216,53 @@ const SmartStudy = () => {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Brain className="h-6 w-6 text-primary" />
-          Smart Study AI
-        </h1>
-        <p className="text-muted-foreground mt-1">Upload study material → Get learning strategies, mnemonics & practice quiz</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Brain className="h-6 w-6 text-primary" />
+            Smart Study AI
+          </h1>
+          <p className="text-muted-foreground mt-1">Upload study material → Get learning strategies, mnemonics & practice quiz</p>
+        </div>
+        <Button variant="outline" onClick={() => setShowHistory(!showHistory)}>
+          <History className="h-4 w-4 mr-2" /> History ({savedAnalyses.length})
+        </Button>
       </div>
+
+      {showHistory && (
+        <div className="rounded-xl border border-border bg-card p-4 shadow-card space-y-2 animate-fade-in">
+          <h3 className="font-semibold text-sm mb-2">Past Analyses</h3>
+          {savedAnalyses.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No saved analyses yet.</p>
+          ) : (
+            savedAnalyses.map((a) => (
+              <div
+                key={a.id}
+                onClick={() => loadAnalysis(a)}
+                className={`flex items-center justify-between p-3 rounded-lg cursor-pointer hover:bg-muted/50 border ${currentId === a.id ? "border-primary bg-primary/5" : "border-border"}`}
+              >
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{a.title}</p>
+                  <div className="flex items-center gap-2 mt-1">
+                    {a.difficulty_level && <Badge variant="secondary" className={`text-xs ${difficultyColor[a.difficulty_level] || ""}`}>{a.difficulty_level}</Badge>}
+                    <span className="text-xs text-muted-foreground">{new Date(a.created_at).toLocaleDateString()}</span>
+                  </div>
+                </div>
+                <Button variant="ghost" size="icon" onClick={(e) => deleteAnalysis(a.id, e)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
 
       {/* Upload section */}
       <div className="rounded-xl border border-border bg-card p-6 shadow-card space-y-4">
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="h-4 w-4 mr-2" /> Upload PDF / Image
+          <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={parsing}>
+            {parsing ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+            {parsing ? "Parsing..." : "Upload PDF / Image"}
           </Button>
           <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,image/*" className="hidden" onChange={handleFileUpload} />
           <span className="text-xs text-muted-foreground">or paste content below</span>
@@ -156,6 +291,11 @@ const SmartStudy = () => {
 
       {analysis && !loading && (
         <div className="space-y-5 animate-fade-in">
+          {currentId && (
+            <div className="text-xs text-emerald-600 flex items-center gap-1.5">
+              <Save className="h-3.5 w-3.5" /> Saved to history
+            </div>
+          )}
           {/* Summary */}
           <div className="rounded-xl border border-border bg-card p-6 shadow-card">
             <div className="flex items-center justify-between mb-3">
