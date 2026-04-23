@@ -1,43 +1,105 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Settings as SettingsIcon, LogOut, User, Mail, Save, Loader2, Trophy } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Settings as SettingsIcon, LogOut, User, Mail, Save, Loader2, Trophy, Camera } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState("");
+  const [bio, setBio] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [leaderboardOptIn, setLeaderboardOptIn] = useState(true);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      setFullName(user.user_metadata?.full_name || user.user_metadata?.name || "");
-      supabase.from("leaderboard_profiles").select("opt_in").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+    if (!user) return;
+    setFullName(user.user_metadata?.full_name || user.user_metadata?.name || "");
+    supabase
+      .from("profiles")
+      .select("full_name, avatar_url, bio")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) {
+          if (data.full_name) setFullName(data.full_name);
+          setBio((data as any).bio || "");
+          setAvatarUrl(data.avatar_url || null);
+        }
+      });
+    supabase
+      .from("leaderboard_profiles")
+      .select("opt_in")
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
         if (data) setLeaderboardOptIn(data.opt_in);
       });
-    }
   }, [user]);
 
   const handleToggleLeaderboard = async (checked: boolean) => {
     if (!user) return;
     setLeaderboardLoading(true);
     setLeaderboardOptIn(checked);
-    const { error } = await supabase.from("leaderboard_profiles").update({ opt_in: checked }).eq("user_id", user.id);
+    const displayName = fullName || user.email?.split("@")[0] || "Aspirant";
+    const { error } = await supabase
+      .from("leaderboard_profiles")
+      .upsert(
+        { user_id: user.id, opt_in: checked, display_name: displayName },
+        { onConflict: "user_id" },
+      );
     if (error) {
+      console.error(error);
       setLeaderboardOptIn(!checked);
       toast.error("Failed to update leaderboard preference");
     } else {
       toast.success(checked ? "You are now visible on the leaderboard" : "You are now hidden from the leaderboard");
     }
     setLeaderboardLoading(false);
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Image must be under 3MB");
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const path = `${user.id}/avatar-${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(path, file, { upsert: true, cacheControl: "3600" });
+      if (uploadError) throw uploadError;
+      const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
+      const publicUrl = urlData.publicUrl;
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: publicUrl })
+        .eq("user_id", user.id);
+      if (profileError) throw profileError;
+      setAvatarUrl(publicUrl);
+      toast.success("Photo updated!");
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   const handleSave = async () => {
@@ -48,7 +110,17 @@ const Settings = () => {
         data: { full_name: fullName },
       });
       if (error) throw error;
-      await supabase.from("profiles").update({ full_name: fullName }).eq("user_id", user.id);
+      await supabase
+        .from("profiles")
+        .update({ full_name: fullName, bio } as any)
+        .eq("user_id", user.id);
+      // Sync display_name on leaderboard
+      await supabase
+        .from("leaderboard_profiles")
+        .upsert(
+          { user_id: user.id, display_name: fullName || user.email?.split("@")[0] || "Aspirant" },
+          { onConflict: "user_id" },
+        );
       toast.success("Profile updated!");
     } catch (e: any) {
       toast.error(e.message || "Failed to update profile");
@@ -61,6 +133,8 @@ const Settings = () => {
     await signOut();
     navigate("/");
   };
+
+  const initials = (fullName || user?.email || "U").slice(0, 2).toUpperCase();
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -77,6 +151,39 @@ const Settings = () => {
           <User className="h-4 w-4" /> Profile
         </h2>
 
+        {/* Avatar upload */}
+        <div className="flex items-center gap-4">
+          <div className="relative">
+            <Avatar className="h-20 w-20 border-2 border-border">
+              <AvatarImage src={avatarUrl || undefined} alt={fullName} />
+              <AvatarFallback className="bg-primary/10 text-primary font-semibold">{initials}</AvatarFallback>
+            </Avatar>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-card hover:opacity-90 disabled:opacity-50"
+              aria-label="Upload photo"
+            >
+              {uploadingAvatar ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleAvatarUpload}
+            />
+          </div>
+          <div>
+            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar}>
+              <Camera className="h-3.5 w-3.5 mr-2" />
+              {uploadingAvatar ? "Uploading..." : "Upload Photo"}
+            </Button>
+            <p className="text-xs text-muted-foreground mt-2">JPG, PNG or GIF · Max 3MB</p>
+          </div>
+        </div>
+
         <div className="space-y-4">
           <div className="space-y-2">
             <Label>Email</Label>
@@ -89,6 +196,18 @@ const Settings = () => {
           <div className="space-y-2">
             <Label>Full Name</Label>
             <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Tagline</Label>
+            <Textarea
+              value={bio}
+              onChange={(e) => setBio(e.target.value.slice(0, 140))}
+              placeholder="e.g. UPSC 2026 aspirant · GS + Sociology · Daily 6 hours"
+              rows={2}
+              className="resize-none"
+            />
+            <p className="text-xs text-muted-foreground text-right">{bio.length}/140</p>
           </div>
         </div>
 
