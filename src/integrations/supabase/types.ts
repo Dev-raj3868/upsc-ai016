@@ -200,6 +200,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          bio: string | null
           created_at: string
           full_name: string | null
           id: string
@@ -208,6 +209,7 @@ export type Database = {
         }
         Insert: {
           avatar_url?: string | null
+          bio?: string | null
           created_at?: string
           full_name?: string | null
           id?: string
@@ -216,6 +218,7 @@ export type Database = {
         }
         Update: {
           avatar_url?: string | null
+          bio?: string | null
           created_at?: string
           full_name?: string | null
           id?: string
@@ -231,7 +234,10 @@ export type Database = {
           created_at: string
           difficulty_level: string | null
           id: string
+          quiz_completed: boolean
           quiz_feedback: Json | null
+          quiz_progress: Json
+          tags: string[]
           title: string
           updated_at: string
           user_id: string
@@ -242,7 +248,10 @@ export type Database = {
           created_at?: string
           difficulty_level?: string | null
           id?: string
+          quiz_completed?: boolean
           quiz_feedback?: Json | null
+          quiz_progress?: Json
+          tags?: string[]
           title?: string
           updated_at?: string
           user_id: string
@@ -253,7 +262,10 @@ export type Database = {
           created_at?: string
           difficulty_level?: string | null
           id?: string
+          quiz_completed?: boolean
           quiz_feedback?: Json | null
+          quiz_progress?: Json
+          tags?: string[]
           title?: string
           updated_at?: string
           user_id?: string
