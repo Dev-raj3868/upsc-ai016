@@ -471,12 +471,40 @@ const SmartStudy = () => {
           </Button>
           {ocrRunning && (
             <span className="text-xs text-primary flex items-center gap-1.5">
-              <ScanText className="h-3.5 w-3.5 animate-pulse" /> AI OCR running...
+              <ScanText className="h-3.5 w-3.5 animate-pulse" /> {ocrStatus || "AI OCR running..."}
             </span>
           )}
           <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,image/*" className="hidden" onChange={handleFileUpload} />
           <span className="text-xs text-muted-foreground">Scanned PDFs auto-fall back to AI OCR</span>
         </div>
+
+        {/* OCR status / failure banner */}
+        {ocrFailed && !ocrRunning && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 flex items-start gap-3">
+            <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-destructive">OCR couldn't read the document</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {ocrStatus || "The text extraction failed."} Try uploading a clearer, higher-resolution scan or a sharper photo. Avoid blurry, skewed, or low-light images.
+              </p>
+              <div className="flex gap-2 mt-2">
+                {lastOcrImages && (
+                  <Button size="sm" variant="outline" onClick={retryOcr}>
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Retry OCR
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="h-3.5 w-3.5 mr-1.5" /> Upload clearer image
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {!ocrFailed && ocrStatus && !ocrRunning && (
+          <p className="text-xs text-emerald-600 flex items-center gap-1.5">
+            <CheckCircle className="h-3.5 w-3.5" /> {ocrStatus}
+          </p>
+        )}
         <Textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
