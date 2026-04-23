@@ -57,6 +57,9 @@ const SmartStudy = () => {
   const [loadingQuiz, setLoadingQuiz] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<string>("");
+  const [ocrFailed, setOcrFailed] = useState(false);
+  const [lastOcrImages, setLastOcrImages] = useState<string[] | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
   const [showAnswers, setShowAnswers] = useState(false);
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
@@ -117,22 +120,37 @@ const SmartStudy = () => {
 
   const runOcr = async (images: string[]) => {
     setOcrRunning(true);
-    toast.info("Running AI OCR on scanned pages...");
+    setOcrFailed(false);
+    setLastOcrImages(images);
+    setOcrStatus(`Sending ${images.length} page(s) to AI vision model...`);
     try {
+      setOcrStatus("AI is reading your pages...");
       const { data, error } = await supabase.functions.invoke("ocr-extract", { body: { images } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       const text = (data?.text || "").trim().slice(0, 8000);
       if (text.length < 30) {
-        toast.error("OCR could not read this document. Try a clearer scan.");
+        setOcrFailed(true);
+        setOcrStatus("OCR returned almost no text");
+        toast.error("OCR could not read this document. Try a clearer scan or higher-resolution image.");
       } else {
         setContent(text);
+        setOcrStatus(`Extracted ${text.length} characters from ${images.length} page(s)`);
         toast.success(`OCR extracted ${text.length} characters`);
       }
     } catch (e: any) {
-      toast.error(e.message || "OCR failed");
+      console.error("OCR error:", e);
+      setOcrFailed(true);
+      setOcrStatus(e.message || "OCR failed");
+      toast.error(e.message || "OCR failed. You can retry or upload a clearer image.");
     } finally {
       setOcrRunning(false);
+    }
+  };
+
+  const retryOcr = () => {
+    if (lastOcrImages && lastOcrImages.length > 0) {
+      runOcr(lastOcrImages);
     }
   };
 
