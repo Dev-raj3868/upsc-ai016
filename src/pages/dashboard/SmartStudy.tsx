@@ -57,6 +57,9 @@ const SmartStudy = () => {
   const [loadingQuiz, setLoadingQuiz] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<string>("");
+  const [ocrFailed, setOcrFailed] = useState(false);
+  const [lastOcrImages, setLastOcrImages] = useState<string[] | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
   const [showAnswers, setShowAnswers] = useState(false);
   const [savedAnalyses, setSavedAnalyses] = useState<SavedAnalysis[]>([]);
@@ -117,28 +120,46 @@ const SmartStudy = () => {
 
   const runOcr = async (images: string[]) => {
     setOcrRunning(true);
-    toast.info("Running AI OCR on scanned pages...");
+    setOcrFailed(false);
+    setLastOcrImages(images);
+    setOcrStatus(`Sending ${images.length} page(s) to AI vision model...`);
     try {
+      setOcrStatus("AI is reading your pages...");
       const { data, error } = await supabase.functions.invoke("ocr-extract", { body: { images } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       const text = (data?.text || "").trim().slice(0, 8000);
       if (text.length < 30) {
-        toast.error("OCR could not read this document. Try a clearer scan.");
+        setOcrFailed(true);
+        setOcrStatus("OCR returned almost no text");
+        toast.error("OCR could not read this document. Try a clearer scan or higher-resolution image.");
       } else {
         setContent(text);
+        setOcrStatus(`Extracted ${text.length} characters from ${images.length} page(s)`);
         toast.success(`OCR extracted ${text.length} characters`);
       }
     } catch (e: any) {
-      toast.error(e.message || "OCR failed");
+      console.error("OCR error:", e);
+      setOcrFailed(true);
+      setOcrStatus(e.message || "OCR failed");
+      toast.error(e.message || "OCR failed. You can retry or upload a clearer image.");
     } finally {
       setOcrRunning(false);
+    }
+  };
+
+  const retryOcr = () => {
+    if (lastOcrImages && lastOcrImages.length > 0) {
+      runOcr(lastOcrImages);
     }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setOcrFailed(false);
+    setOcrStatus("");
+    setLastOcrImages(null);
     setParsing(true);
 
     try {
@@ -453,12 +474,40 @@ const SmartStudy = () => {
           </Button>
           {ocrRunning && (
             <span className="text-xs text-primary flex items-center gap-1.5">
-              <ScanText className="h-3.5 w-3.5 animate-pulse" /> AI OCR running...
+              <ScanText className="h-3.5 w-3.5 animate-pulse" /> {ocrStatus || "AI OCR running..."}
             </span>
           )}
           <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,image/*" className="hidden" onChange={handleFileUpload} />
           <span className="text-xs text-muted-foreground">Scanned PDFs auto-fall back to AI OCR</span>
         </div>
+
+        {/* OCR status / failure banner */}
+        {ocrFailed && !ocrRunning && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 flex items-start gap-3">
+            <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-destructive">OCR couldn't read the document</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {ocrStatus || "The text extraction failed."} Try uploading a clearer, higher-resolution scan or a sharper photo. Avoid blurry, skewed, or low-light images.
+              </p>
+              <div className="flex gap-2 mt-2">
+                {lastOcrImages && (
+                  <Button size="sm" variant="outline" onClick={retryOcr}>
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Retry OCR
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="h-3.5 w-3.5 mr-1.5" /> Upload clearer image
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        {!ocrFailed && ocrStatus && !ocrRunning && (
+          <p className="text-xs text-emerald-600 flex items-center gap-1.5">
+            <CheckCircle className="h-3.5 w-3.5" /> {ocrStatus}
+          </p>
+        )}
         <Textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}

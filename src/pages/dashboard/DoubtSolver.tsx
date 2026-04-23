@@ -2,10 +2,11 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageCircle, Send, Loader2, Plus } from "lucide-react";
+import { MessageCircle, Send, Loader2, Plus, Mic, MicOff } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import ReactMarkdown from "react-markdown";
+import { cn } from "@/lib/utils";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -16,18 +17,96 @@ const DoubtSolver = () => {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
+  const baseInputRef = useRef<string>("");
 
   useEffect(() => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Initialize Web Speech API once
+  useEffect(() => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setVoiceSupported(false);
+      return;
+    }
+    setVoiceSupported(true);
+    const recognition = new SR();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = "en-IN";
+
+    recognition.onresult = (event: any) => {
+      let interim = "";
+      let final = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) final += transcript;
+        else interim += transcript;
+      }
+      const combined = (baseInputRef.current + " " + final + " " + interim).trim().replace(/\s+/g, " ");
+      setInput(combined);
+      if (final) baseInputRef.current = (baseInputRef.current + " " + final).trim();
+    };
+
+    recognition.onerror = (e: any) => {
+      console.error("Speech recognition error:", e);
+      setIsListening(false);
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        toast.error("Microphone permission denied");
+      } else if (e.error === "no-speech") {
+        toast.info("Didn't catch that. Try again.");
+      }
+    };
+
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    return () => {
+      try { recognition.stop(); } catch {}
+    };
+  }, []);
+
+  const toggleVoice = () => {
+    if (!recognitionRef.current) {
+      toast.error("Voice input is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      baseInputRef.current = input.trim();
+      try {
+        recognitionRef.current.start();
+        setIsListening(true);
+        toast.success("Listening… speak your doubt", { duration: 1500 });
+      } catch (err) {
+        console.error(err);
+        toast.error("Could not start voice input");
+      }
+    }
+  };
+
+  const stopListening = () => {
+    if (isListening && recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch {}
+      setIsListening(false);
+    }
+  };
+
   const send = async () => {
     if (!input.trim() || isLoading) return;
+    stopListening();
     const userMsg: Msg = { role: "user", content: input.trim() };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput("");
+    baseInputRef.current = "";
     setIsLoading(true);
 
     let assistantSoFar = "";
@@ -101,7 +180,7 @@ const DoubtSolver = () => {
           </h1>
           <p className="text-muted-foreground mt-1">Ask any UPSC-related doubt and get instant AI help</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setMessages([])}>
+        <Button variant="outline" size="sm" onClick={() => { stopListening(); setMessages([]); }}>
           <Plus className="h-4 w-4 mr-1" /> New Chat
         </Button>
       </div>
@@ -116,6 +195,11 @@ const DoubtSolver = () => {
                 <p className="text-sm text-muted-foreground/70 max-w-md">
                   Ask about any UPSC topic — History, Polity, Economy, Geography, Ethics, Current Affairs, and more.
                 </p>
+                {voiceSupported && (
+                  <p className="text-xs text-primary/80 flex items-center justify-center gap-1.5">
+                    <Mic className="h-3.5 w-3.5" /> Tap the mic to dictate your question
+                  </p>
+                )}
               </div>
             </div>
           ) : (
@@ -147,12 +231,36 @@ const DoubtSolver = () => {
           )}
         </ScrollArea>
 
+        {isListening && (
+          <div className="px-4 py-2 bg-primary/5 border-t border-primary/20 flex items-center gap-2 text-xs text-primary">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+            </span>
+            Listening… speak now. Tap the mic again to stop.
+          </div>
+        )}
+
         <div className="border-t border-border p-4">
           <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
+            {voiceSupported && (
+              <Button
+                type="button"
+                variant={isListening ? "default" : "outline"}
+                size="icon"
+                onClick={toggleVoice}
+                disabled={isLoading}
+                className={cn(isListening && "bg-destructive hover:bg-destructive/90 text-destructive-foreground animate-pulse")}
+                aria-label={isListening ? "Stop listening" : "Start voice input"}
+                title={isListening ? "Stop listening" : "Voice input"}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+            )}
             <Input
-              placeholder="Ask your doubt..."
+              placeholder={isListening ? "Listening..." : "Ask your doubt..."}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => { setInput(e.target.value); baseInputRef.current = e.target.value; }}
               disabled={isLoading}
               className="flex-1"
             />
@@ -160,6 +268,9 @@ const DoubtSolver = () => {
               <Send className="h-4 w-4" />
             </Button>
           </form>
+          {!voiceSupported && (
+            <p className="text-[10px] text-muted-foreground mt-1.5">Voice input requires Chrome, Edge, or Safari.</p>
+          )}
         </div>
       </div>
     </div>

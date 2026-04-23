@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Settings as SettingsIcon, LogOut, User, Mail, Save, Loader2, Trophy, Camera } from "lucide-react";
+import { Settings as SettingsIcon, LogOut, User, Mail, Save, Loader2, Trophy, Camera, Trash2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
@@ -76,6 +76,10 @@ const Settings = () => {
       toast.error("Image must be under 3MB");
       return;
     }
+    // Instant local preview
+    const localPreview = URL.createObjectURL(file);
+    const previousUrl = avatarUrl;
+    setAvatarUrl(localPreview);
     setUploadingAvatar(true);
     try {
       const ext = file.name.split(".").pop()?.toLowerCase() || "png";
@@ -85,20 +89,51 @@ const Settings = () => {
         .upload(path, file, { upsert: true, cacheControl: "3600" });
       if (uploadError) throw uploadError;
       const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(path);
-      const publicUrl = urlData.publicUrl;
+      const publicUrl = `${urlData.publicUrl}?t=${Date.now()}`; // cache-bust
       const { error: profileError } = await supabase
         .from("profiles")
         .update({ avatar_url: publicUrl })
         .eq("user_id", user.id);
       if (profileError) throw profileError;
       setAvatarUrl(publicUrl);
+      URL.revokeObjectURL(localPreview);
       toast.success("Photo updated!");
     } catch (err: any) {
       console.error(err);
+      setAvatarUrl(previousUrl); // revert preview
+      URL.revokeObjectURL(localPreview);
       toast.error(err.message || "Upload failed");
     } finally {
       setUploadingAvatar(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!user || !avatarUrl) return;
+    const previousUrl = avatarUrl;
+    setAvatarUrl(null); // optimistic
+    setUploadingAvatar(true);
+    try {
+      // Best-effort delete of past objects in this user's folder
+      const { data: list } = await supabase.storage.from("avatars").list(user.id);
+      if (list && list.length > 0) {
+        await supabase.storage
+          .from("avatars")
+          .remove(list.map((f) => `${user.id}/${f.name}`));
+      }
+      const { error } = await supabase
+        .from("profiles")
+        .update({ avatar_url: null })
+        .eq("user_id", user.id);
+      if (error) throw error;
+      toast.success("Photo removed");
+    } catch (err: any) {
+      console.error(err);
+      setAvatarUrl(previousUrl);
+      toast.error(err.message || "Failed to remove photo");
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -176,10 +211,30 @@ const Settings = () => {
             />
           </div>
           <div>
-            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar}>
-              <Camera className="h-3.5 w-3.5 mr-2" />
-              {uploadingAvatar ? "Uploading..." : "Upload Photo"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploadingAvatar}>
+                {uploadingAvatar ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                ) : avatarUrl ? (
+                  <RefreshCw className="h-3.5 w-3.5 mr-2" />
+                ) : (
+                  <Camera className="h-3.5 w-3.5 mr-2" />
+                )}
+                {uploadingAvatar ? "Uploading..." : avatarUrl ? "Change Photo" : "Upload Photo"}
+              </Button>
+              {avatarUrl && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleRemoveAvatar}
+                  disabled={uploadingAvatar}
+                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-2" />
+                  Remove
+                </Button>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground mt-2">JPG, PNG or GIF · Max 3MB</p>
           </div>
         </div>
