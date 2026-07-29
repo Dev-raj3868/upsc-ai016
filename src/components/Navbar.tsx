@@ -6,10 +6,10 @@ import { useState } from "react";
 
 const navLinks = [
   { label: "Features", href: "#features" },
+  { label: "How It Works", href: "#how-it-works" },
   { label: "Pricing", href: "#pricing" },
   { label: "Testimonials", href: "#testimonials" },
   { label: "FAQ", href: "#faq" },
-  { label: "About", href: "#about" },
 ];
 
 export function Navbar() {
