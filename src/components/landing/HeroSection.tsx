@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sparkles, ClipboardCheck, CalendarDays, LineChart } from "lucide-react";
-import dashboardPreview from "@/assets/dashboard-preview.png.asset.json";
+import dashboardPreview from "@/assets/dashboard-preview.png";
 
 const heroPills = [
   { icon: ClipboardCheck, title: "AI Answer Evaluation", desc: "Get detailed feedback like an examiner" },
