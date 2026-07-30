@@ -55,7 +55,7 @@ export function HeroSection() {
 
           <div>
             <img
-              src={dashboardPreview.url}
+              src={dashboardPreview}
               alt="Civitas AI dashboard showing study streak, today's study plan and progress charts"
               width={1536}
               height={1024}
