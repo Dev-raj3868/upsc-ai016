@@ -1,45 +1,45 @@
-import { Star } from "lucide-react";
+import t1 from "@/assets/testimonial-1.jpg";
+import t2 from "@/assets/testimonial-2.jpg";
+import t3 from "@/assets/testimonial-3.jpg";
 
 const testimonials = [
-  { name: "Priya Sharma", role: "AIR 45, CSE 2024", initials: "PS", text: "Civitas AI transformed my preparation. The answer evaluator gives feedback better than most coaching institutes. My writing improved dramatically in two months.", rating: 5 },
-  { name: "Rahul Verma", role: "AIR 112, CSE 2024", initials: "RV", text: "The study planner adapted to my pace perfectly. I stopped wasting time on what I already knew and focused on weak areas. An absolute game-changer.", rating: 5 },
-  { name: "Ananya Gupta", role: "Working Professional", initials: "AG", text: "With limited study hours, the current affairs module saved me hours daily. Perfectly mapped to the syllabus with practice questions.", rating: 5 },
+  { name: "Ananya Singh", role: "AIR 237, UPSC 2023", photo: t1, text: "Civitas AI evaluated my answers better than any coaching. It truly helped me improve my approach and score." },
+  { name: "Rohit Sharma", role: "UPSC Aspirant", photo: t2, text: "The study planner keeps me consistent. Current affairs notes save me 2 hours every day." },
+  { name: "Meera Nair", role: "UPSC Aspirant", photo: t3, text: "Mock test analysis is amazing! It shows exactly where I go wrong and how to improve." },
 ];
 
 export function TestimonialsSection() {
   return (
-    <section id="testimonials" className="py-20 bg-card">
+    <section id="testimonials" className="bg-background py-16">
       <div className="container">
-        <div className="mx-auto mb-14 max-w-2xl text-center">
-          <h2 className="mb-4 text-3xl md:text-4xl font-bold">
-            Loved by <span className="gradient-text">UPSC Aspirants</span>
-          </h2>
-          <p className="text-lg text-muted-foreground">Thousands of aspirants are already studying smarter with AI.</p>
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.15em] text-primary">Loved by Aspirants</p>
+          <h2 className="text-3xl md:text-[2rem] font-bold">Real Aspirants. Real Results.</h2>
         </div>
 
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-3">
-          {testimonials.map((t, i) => (
-            <div
-              key={t.name}
-              className="rounded-2xl border border-border bg-background p-6 shadow-card transition-all duration-300 hover:-translate-y-2 hover:border-primary/20 hover:shadow-elevated animate-fade-in"
-              style={{ animationDelay: `${i * 130}ms` }}
-            >
-              <div className="mb-4 flex gap-1">
-                {Array.from({ length: t.rating }).map((_, j) => (
-                  <Star key={j} className="h-4 w-4 fill-primary text-primary" />
-                ))}
-              </div>
-              <p className="mb-6 text-sm leading-relaxed text-muted-foreground">"{t.text}"</p>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-                  {t.initials}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">{t.name}</p>
-                  <p className="text-xs text-muted-foreground">{t.role}</p>
-                </div>
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
+          {testimonials.map((t) => (
+            <div key={t.name} className="flex gap-4 rounded-xl border border-border bg-card p-5 shadow-card">
+              <img
+                src={t.photo}
+                alt={`${t.name}, UPSC aspirant`}
+                width={512}
+                height={512}
+                loading="lazy"
+                className="h-20 w-16 shrink-0 rounded-lg object-cover"
+              />
+              <div className="min-w-0">
+                <p className="mb-3 text-[13px] leading-relaxed">"{t.text}"</p>
+                <p className="text-[13px] font-bold">{t.name}</p>
+                <p className="text-xs text-muted-foreground">{t.role}</p>
               </div>
             </div>
+          ))}
+        </div>
+
+        <div className="mt-6 flex items-center justify-center gap-1.5">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className={`h-1.5 rounded-full ${i === 0 ? "w-4 bg-primary" : "w-1.5 bg-border"}`} />
           ))}
         </div>
       </div>
