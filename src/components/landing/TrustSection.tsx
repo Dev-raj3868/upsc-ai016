@@ -1,20 +1,27 @@
-const institutions = ["DELHI UNIVERSITY", "JNU", "IIT DELHI", "BHU", "JAMIA MILLIA", "IGNOU"];
+import { Landmark, GraduationCap, BookOpen, Flame, Building2, Award } from "lucide-react";
+
+const institutions = [
+  { name: "IIT Bombay", icon: Landmark },
+  { name: "Delhi University", icon: GraduationCap },
+  { name: "JNU", icon: BookOpen },
+  { name: "BHU", icon: Flame },
+  { name: "Jamia Millia Islamia", icon: Building2 },
+  { name: "IIM Bangalore", icon: Award },
+];
 
 export function TrustSection() {
   return (
-    <section className="border-y border-border bg-card py-10">
+    <section className="bg-background py-12">
       <div className="container">
-        <p className="mb-6 text-center text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Trusted by aspirants from leading institutions
+        <p className="mb-8 text-center text-sm text-muted-foreground">
+          Trusted by Thousands of UPSC Aspirants Across India
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-12 gap-y-4">
-          {institutions.map((name) => (
-            <span
-              key={name}
-              className="text-sm font-bold tracking-wide text-muted-foreground/60 transition-colors duration-300 hover:text-primary"
-            >
-              {name}
-            </span>
+        <div className="flex flex-wrap items-start justify-center gap-x-16 gap-y-8">
+          {institutions.map((inst) => (
+            <div key={inst.name} className="flex w-28 flex-col items-center gap-2 text-center">
+              <inst.icon className="h-8 w-8 text-primary/70" />
+              <span className="text-xs text-muted-foreground">{inst.name}</span>
+            </div>
           ))}
         </div>
       </div>
