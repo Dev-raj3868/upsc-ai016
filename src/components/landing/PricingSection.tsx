@@ -42,7 +42,7 @@ export function PricingSection() {
                 }`}
               >
                 {plan.highlighted && (
-                  <div className="absolute -top-3 right-5 rounded-md bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(37,99,235,0.9)]">
+                  <div className="absolute right-5 top-5 rounded-md bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgba(37,99,235,0.9)]">
                     Most Popular
                   </div>
                 )}
