@@ -1,4 +1,5 @@
 import { Users, FileSearch, Target, BarChart3 } from "lucide-react";
+import { Counter, RevealItem, Stagger, TiltCard } from "@/components/motion/primitives";
 
 const stats = [
   { icon: Users, value: "10,000+", label: "Active Aspirants" },
@@ -9,19 +10,23 @@ const stats = [
 
 export function StatsSection() {
   return (
-    <section className="bg-background py-10">
+    <section className="bg-background py-12">
       <div className="container">
-        <div className="mx-auto grid max-w-5xl grid-cols-1 divide-y divide-border rounded-2xl border border-border bg-secondary/40 px-6 py-8 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <Stagger className="mx-auto grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" step={0.1}>
           {stats.map((s) => (
-            <div key={s.label} className="flex items-center justify-center gap-3 py-4 lg:py-0">
-              <s.icon className="h-7 w-7 shrink-0 text-primary" />
-              <div>
-                <p className="text-2xl font-extrabold text-primary">{s.value}</p>
-                <p className="text-xs text-muted-foreground">{s.label}</p>
-              </div>
-            </div>
+            <RevealItem key={s.label}>
+              <TiltCard intensity={6} className="flex h-full items-center justify-center gap-3 rounded-2xl glass px-5 py-7 shadow-card transition-shadow duration-300 hover:shadow-elevated">
+                <s.icon className="h-7 w-7 shrink-0 text-primary" />
+                <div>
+                  <p className="text-2xl font-extrabold tracking-tight text-primary">
+                    <Counter value={s.value} />
+                  </p>
+                  <p className="text-xs text-muted-foreground">{s.label}</p>
+                </div>
+              </TiltCard>
+            </RevealItem>
           ))}
-        </div>
+        </Stagger>
       </div>
     </section>
   );
