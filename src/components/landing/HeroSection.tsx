@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Sparkles, ClipboardCheck, CalendarDays, LineChart, BarChart3, Bell, CheckCircle2, Brain } from "lucide-react";
-import heroAsset from "@/assets/hero-dashboard.png.asset.json";
+import heroImage from "@/assets/dashboard-preview.png";
 import { BackgroundFX } from "@/components/landing/BackgroundFX";
 import { Magnetic, Reveal, RevealItem, Stagger } from "@/components/motion/primitives";
 
@@ -113,7 +113,7 @@ export function HeroSection() {
                 className="glass-sheen relative overflow-hidden rounded-2xl border border-border/70 bg-card shadow-elevated"
               >
                 <img
-                  src={heroAsset.url}
+                  src={heroImage}
                   alt="Civitas AI dashboard showing study streak, today's study plan, overall progress and weekly charts"
                   width={1536}
                   height={1024}
