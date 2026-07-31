@@ -1,4 +1,5 @@
 import { Landmark, GraduationCap, BookOpen, Flame, Building2, Award } from "lucide-react";
+import { Reveal, RevealItem, Stagger } from "@/components/motion/primitives";
 
 const institutions = [
   { name: "IIT Bombay", icon: Landmark },
@@ -11,19 +12,23 @@ const institutions = [
 
 export function TrustSection() {
   return (
-    <section className="bg-background py-12">
+    <section className="bg-background py-14">
       <div className="container">
-        <p className="mb-8 text-center text-sm text-muted-foreground">
-          Trusted by Thousands of UPSC Aspirants Across India
-        </p>
-        <div className="flex flex-wrap items-start justify-center gap-x-16 gap-y-8">
+        <Reveal>
+          <p className="mb-9 text-center text-sm text-muted-foreground">
+            Trusted by Thousands of UPSC Aspirants Across India
+          </p>
+        </Reveal>
+        <Stagger className="flex flex-wrap items-start justify-center gap-x-16 gap-y-8" step={0.07}>
           {institutions.map((inst) => (
-            <div key={inst.name} className="flex w-28 flex-col items-center gap-2 text-center">
-              <inst.icon className="h-8 w-8 text-primary/70" />
-              <span className="text-xs text-muted-foreground">{inst.name}</span>
-            </div>
+            <RevealItem key={inst.name}>
+              <div className="group flex w-28 flex-col items-center gap-2 text-center">
+                <inst.icon className="h-8 w-8 text-muted-foreground/60 transition-all duration-300 group-hover:scale-110 group-hover:text-primary" />
+                <span className="text-xs text-muted-foreground transition-colors group-hover:text-foreground">{inst.name}</span>
+              </div>
+            </RevealItem>
           ))}
-        </div>
+        </Stagger>
       </div>
     </section>
   );
