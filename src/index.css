@@ -6,23 +6,23 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 0 0% 100%;
+    --foreground: 221 39% 11%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 221 39% 11%;
 
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    --primary: 217 91% 53%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96%;
+    --secondary: 220 20% 97%;
     --secondary-foreground: 222 47% 11%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 220 20% 97%;
+    --muted-foreground: 220 9% 46%;
 
     --accent: 263 70% 50%;
     --accent-foreground: 0 0% 100%;
@@ -30,9 +30,9 @@
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%;
+    --border: 220 13% 91%;
     --input: 214 32% 91%;
-    --ring: 217 91% 53%;
+    --ring: 221 83% 53%;
 
     --radius: 0.75rem;
 
@@ -48,9 +48,10 @@
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 
     --gradient-primary: linear-gradient(135deg, hsl(217, 91%, 53%), hsl(263, 70%, 50%));
-    --gradient-hero: linear-gradient(135deg, hsl(210, 40%, 98%), hsl(217, 91%, 97%));
-    --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
-    --shadow-elevated: 0 10px 25px -5px rgba(37, 99, 235, 0.1), 0 8px 10px -6px rgba(37, 99, 235, 0.05);
+    --gradient-hero: none;
+    --shadow-card: 0 1px 2px rgba(17,24,39,0.04), 0 8px 24px -12px rgba(17,24,39,0.10);
+    --shadow-elevated: 0 24px 60px -24px rgba(17,24,39,0.18), 0 2px 6px rgba(17,24,39,0.04);
+    --shadow-glow: 0 40px 120px -40px rgba(37,99,235,0.45);
   }
 }
 
@@ -114,3 +115,38 @@
 .animate-float-slow {
   animation: float-slow 10s ease-in-out infinite 1s;
 }
+
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(17, 24, 39, 0.06);
+  }
+  .glass-strong {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(17, 24, 39, 0.07);
+  }
+  .shadow-glow { box-shadow: var(--shadow-glow); }
+  .gpu { transform: translateZ(0); will-change: transform, opacity; }
+}
+
+.glass-sheen { position: relative; overflow: hidden; }
+.glass-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.55) 45%, transparent 60%);
+  transform: translateX(-120%);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.glass-sheen:hover::after { transform: translateX(120%); }
+
+@keyframes drift {
+  0%, 100% { transform: translate3d(0,0,0); }
+  50% { transform: translate3d(0,-18px,0); }
+}
+.animate-drift { animation: drift 7s ease-in-out infinite; }
